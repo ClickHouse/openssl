@@ -88,7 +88,7 @@ if (!$avx && $win64 && ($flavour =~ /masm/ || $ENV{ASM} =~ /ml64/) &&
 }
 
 if (!$avx && `$ENV{CC} -v 2>&1` =~ /((?:clang|LLVM) version|.*based on LLVM) ([0-9]+\.[0-9]+)/) {
-	$avx = ($2>=3.0) + ($2>3.0);
+	$avx = ($2>=3.0) + ($2>3.0) + ($2>=7.0);
 }
 
 if (!$avx && `$ENV{CC} -x c /dev/null -dM -E|grep __clang_major__`
