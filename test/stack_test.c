@@ -269,6 +269,16 @@ static void SS_free(TST_SS *p)
     OPENSSL_free(p);
 }
 
+static char *string_copy(const char *p)
+{
+    return OPENSSL_strdup(p);
+}
+
+static void string_free(char *p)
+{
+    OPENSSL_free(p);
+}
+
 static int test_SS_stack(void)
 {
     STACK_OF(TST_SS) *s = sk_TST_SS_new_null();
@@ -343,6 +353,53 @@ end:
     return testresult;
 }
 
+static int test_OPENSSL_STRING_deep_copy_mfail(void)
+{
+    STACK_OF(OPENSSL_STRING) *s = sk_OPENSSL_STRING_new_null();
+    STACK_OF(OPENSSL_STRING) *r = NULL;
+    static const char *strings[] = {
+        "alpha", "beta", "gamma"
+    };
+    char *p;
+    int i;
+    int testresult = 0;
+
+    if (!TEST_ptr(s))
+        goto end;
+
+    for (i = 0; i < (int)OSSL_NELEM(strings); i++) {
+        p = OPENSSL_strdup(strings[i]);
+        if (!TEST_ptr(p)
+            || !TEST_int_eq(sk_OPENSSL_STRING_push(s, p), i + 1)) {
+            OPENSSL_free(p);
+            goto end;
+        }
+    }
+
+    r = sk_OPENSSL_STRING_deep_copy(s, string_copy, string_free);
+
+    if (r == NULL)
+        goto end;
+
+    if (!TEST_int_eq(sk_OPENSSL_STRING_num(r), sk_OPENSSL_STRING_num(s)))
+        goto end;
+
+    for (i = 0; i < sk_OPENSSL_STRING_num(s); i++) {
+        char *src = sk_OPENSSL_STRING_value(s, i);
+        char *dst = sk_OPENSSL_STRING_value(r, i);
+
+        if (!TEST_ptr_ne(dst, src)
+            || !TEST_str_eq(dst, src))
+            goto end;
+    }
+
+    testresult = 1;
+end:
+    sk_OPENSSL_STRING_pop_free(r, string_free);
+    sk_OPENSSL_STRING_pop_free(s, string_free);
+    return testresult;
+}
+
 static int test_SU_stack(void)
 {
     STACK_OF(TST_SU) *s = sk_TST_SU_new_null();
@@ -379,11 +436,43 @@ end:
     return testresult;
 }
 
+static int test_int_stack_sort(void)
+{
+    STACK_OF(sint) *s = sk_sint_new(&int_compare);
+    int v[200];
+    const int n = OSSL_NELEM(v);
+    int i;
+    int testresult = 0;
+
+    /* unsorted, with duplicates */
+    for (i = 0; i < n; i++) {
+        v[i] = (i * 37) % 10;
+        sk_sint_push(s, v + i);
+    }
+    if (!TEST_int_eq(sk_sint_num(s), n))
+        goto end;
+    sk_sint_sort(s);
+    if (!TEST_ulong_eq(ERR_peek_error(), 0))
+        goto end;
+    for (i = 1; i < n; i++)
+        if (!TEST_int_le(*sk_sint_value(s, i - 1), *sk_sint_value(s, i))) {
+            TEST_info("int stack sort %d", i);
+            goto end;
+        }
+
+    testresult = 1;
+end:
+    sk_sint_free(s);
+    return testresult;
+}
+
 int setup_tests(void)
 {
     ADD_ALL_TESTS(test_int_stack, 4);
+    ADD_TEST(test_int_stack_sort);
     ADD_ALL_TESTS(test_uchar_stack, 4);
     ADD_TEST(test_SS_stack);
     ADD_TEST(test_SU_stack);
+    ADD_TEST(test_OPENSSL_STRING_deep_copy_mfail);
     return 1;
 }
