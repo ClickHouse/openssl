@@ -281,6 +281,13 @@ int X509_STORE_CTX_verify(X509_STORE_CTX *ctx)
     return x509_verify_x509(ctx);
 }
 
+static X509_DISTRUSTED_CERT_CB distrusted_cert_cb = NULL;
+
+void X509_set_distrusted_cert_cb(X509_DISTRUSTED_CERT_CB cb)
+{
+    distrusted_cert_cb = cb;
+}
+
 int X509_verify_cert(X509_STORE_CTX *ctx)
 {
     if (ctx == NULL) {
@@ -353,6 +360,18 @@ static int x509_verify_x509(X509_STORE_CTX *ctx)
         ctx, ctx->cert, 0, X509_V_ERR_EE_KEY_TOO_SMALL);
 
     ret = DANETLS_ENABLED(ctx->dane) ? dane_verify(ctx) : verify_chain(ctx);
+
+    if (ret > 0 && distrusted_cert_cb != NULL) {
+        int i, err;
+
+        for (i = 0; i < sk_X509_num(ctx->chain); i++) {
+            err = distrusted_cert_cb(sk_X509_value(ctx->chain, i));
+            if (err != X509_V_OK && verify_cb_cert(ctx, NULL, i, err) == 0) {
+                ret = 0;
+                break;
+            }
+        }
+    }
 
     /*
      * Safety-net.  If we are returning an error, we must also set ctx->error,
