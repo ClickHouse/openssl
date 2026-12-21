@@ -5927,3 +5927,4 @@ PEM_ASN1_write_bio_ctx                  6054	3_5_0	EXIST::FUNCTION:
 OPENSSL_sk_set_thunks                   6055	3_5_0	EXIST::FUNCTION:
 OPENSSL_sk_set_cmp_thunks               6056	3_5_0	EXIST::FUNCTION:
 OPENSSL_sk_set_copy_thunks              6057	3_5_0	EXIST::FUNCTION:
+X509_set_distrusted_cert_cb             6058	3_5_0	EXIST::FUNCTION:
